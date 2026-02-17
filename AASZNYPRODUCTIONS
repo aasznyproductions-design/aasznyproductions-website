@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trial 47</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&family=Barlow+Condensed:ital,wght@0,300;0,400;0,600;1,300&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none;}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;}
+
+.noise{position:fixed;inset:0;z-index:1;opacity:0.04;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:nS 0.07s steps(1) infinite;}
+@keyframes nS{0%{transform:translate(0,0);}25%{transform:translate(-1px,1px);}50%{transform:translate(2px,-1px);}75%{transform:translate(-2px,0);}100%{transform:translate(1px,2px);}}
+
+.scan{position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.18) 2px,rgba(0,0,0,0.18) 3px);}
+
+.ambient{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 55%,rgba(90,0,0,0.13) 0%,transparent 70%);
+  animation:breathe 4.5s ease-in-out infinite;}
+@keyframes breathe{0%,100%{opacity:0.4;}50%{opacity:1;}}
+
+.vig{position:fixed;inset:0;z-index:3;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 18%,rgba(0,0,0,0.6) 68%,rgba(0,0,0,0.96) 100%);}
+
+.flick{position:fixed;inset:0;z-index:4;pointer-events:none;animation:flick 8s infinite;}
+@keyframes flick{0%,100%{opacity:1;}86%{opacity:1;}87%{opacity:0.2;}88%{opacity:1;}93%{opacity:0.55;}94%{opacity:1;}98%{opacity:0.3;}99%{opacity:1;}}
+
+.tear{position:fixed;left:0;right:0;height:2px;z-index:5;pointer-events:none;
+  background:rgba(160,0,0,0.18);opacity:0;animation:tear 10s infinite;}
+@keyframes tear{0%,100%{opacity:0;top:40%;}91%{opacity:0;top:40%;}92%{opacity:1;top:37%;transform:scaleX(1);}93%{opacity:0.4;top:53%;transform:scaleX(0.65) translateX(14px);}94%{opacity:0;}}
+
+/* ── OVERLAY ── */
+.overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 20px;pointer-events:none;gap:32px;}
+
+/* ── TEXT SECTION ── */
+.text-card{position:relative;max-width:620px;width:100%;text-align:center;pointer-events:none;}
+
+/* each char span */
+.ch{
+  display:inline;
+  font-family:'Share Tech Mono',monospace;
+  font-size:clamp(14px,2.3vw,22px);
+  color:rgba(200,200,200,0.88);
+  line-height:1.85;
+  letter-spacing:1px;
+  text-shadow:0 0 8px rgba(100,0,0,0.3),0 1px 4px rgba(0,0,0,1);
+  transition:color 0.1s;
+}
+.ch.scrambling{color:rgba(160,0,0,0.75);font-family:'Share Tech Mono',monospace;}
+.ch.settled{color:rgba(210,210,210,0.9);font-family:'Share Tech Mono',monospace;}
+.ch.key-ch{color:#b52020;text-shadow:0 0 16px rgba(170,0,0,0.9),0 0 45px rgba(170,0,0,0.35),0 1px 3px rgba(0,0,0,1);}
+.ch.whisper-ch{color:rgba(150,150,150,0.32);font-style:italic;font-size:clamp(11px,1.7vw,16px);letter-spacing:3px;}
+.ch.space{display:inline-block;width:0.45em;}
+
+/* ── POLL SECTION ── */
+.poll-card{
+  position:relative;max-width:560px;width:100%;
+  background:rgba(0,0,0,0.75);
+  border:1px solid rgba(130,0,0,0.4);
+  padding:28px 30px 24px;
+  pointer-events:all;
+  opacity:0;transform:translateY(20px);
+  transition:opacity 1.2s ease,transform 1.2s ease;
+  box-shadow:0 0 40px rgba(100,0,0,0.15),inset 0 0 30px rgba(0,0,0,0.5);
+}
+.poll-card.show{opacity:1;transform:translateY(0);}
+.poll-card::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.12) 2px,rgba(0,0,0,0.12) 3px);
+}
+
+.poll-q{
+  font-family:'Teko',sans-serif;font-size:clamp(15px,2.4vw,22px);
+  font-weight:600;letter-spacing:4px;color:rgba(190,190,190,0.85);
+  text-transform:uppercase;margin-bottom:6px;position:relative;z-index:1;
+  text-shadow:0 0 10px rgba(100,0,0,0.3);
+}
+.poll-sub{
+  font-family:'Share Tech Mono',monospace;font-size:11px;
+  letter-spacing:3px;color:rgba(130,0,0,0.55);margin-bottom:22px;
+  position:relative;z-index:1;
+}
+
+.options{display:flex;flex-direction:column;gap:10px;position:relative;z-index:1;}
+
+.opt{
+  position:relative;display:flex;align-items:center;gap:14px;
+  padding:12px 16px;
+  border:1px solid rgba(100,0,0,0.3);
+  background:rgba(20,0,0,0.4);
+  cursor:pointer;transition:all 0.25s ease;overflow:hidden;
+}
+.opt:hover{border-color:rgba(160,0,0,0.65);background:rgba(40,0,0,0.55);}
+.opt.voted{border-color:rgba(180,0,0,0.8);background:rgba(60,0,0,0.5);}
+.opt.voted .bar{background:rgba(140,0,0,0.6);}
+
+/* fill bar behind option */
+.bar{
+  position:absolute;left:0;top:0;height:100%;width:0%;
+  background:rgba(100,0,0,0.35);transition:width 1s cubic-bezier(0.4,0,0.2,1);
+  pointer-events:none;
+}
+
+/* radio circle */
+.radio{
+  width:14px;height:14px;border:1px solid rgba(130,0,0,0.6);
+  border-radius:50%;flex-shrink:0;position:relative;transition:all 0.2s;
+}
+.opt.voted .radio::after{
+  content:'';position:absolute;inset:3px;background:#9b0000;border-radius:50%;
+  box-shadow:0 0 8px rgba(155,0,0,0.9);
+}
+
+.opt-label{
+  font-family:'Share Tech Mono',monospace;font-size:clamp(11px,1.8vw,14px);
+  color:rgba(200,200,200,0.8);letter-spacing:2px;flex:1;
+  text-transform:uppercase;position:relative;z-index:1;
+}
+.opt-pct{
+  font-family:'Teko',sans-serif;font-size:20px;font-weight:600;
+  color:rgba(160,0,0,0.7);letter-spacing:2px;min-width:44px;
+  text-align:right;position:relative;z-index:1;
+  text-shadow:0 0 12px rgba(160,0,0,0.4);
+  opacity:0;transition:opacity 0.6s ease;
+}
+.opt-pct.show{opacity:1;}
+
+.poll-status{
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+  letter-spacing:3px;color:rgba(100,0,0,0.45);
+  margin-top:16px;text-align:center;position:relative;z-index:1;
+}
+
+/* REC */
+.rec{position:fixed;top:20px;right:26px;z-index:20;display:flex;align-items:center;gap:8px;
+  font-family:'Teko',sans-serif;font-size:12px;font-weight:700;
+  color:rgba(120,0,0,0.6);letter-spacing:4px;opacity:0;transition:opacity 2s ease;}
+.rec.show{opacity:1;}
+.rdot{width:7px;height:7px;background:#7a0000;border-radius:50%;box-shadow:0 0 10px rgba(120,0,0,0.9);animation:blink 1.6s infinite;}
+@keyframes blink{0%,44%{opacity:1;}45%,100%{opacity:0;}}
+
+.stamp{position:fixed;bottom:18px;left:22px;z-index:20;
+  font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:3px;
+  color:rgba(90,0,0,0.28);opacity:0;transition:opacity 2.5s ease;}
+.stamp.show{opacity:1;}
+
+.cdot{position:fixed;width:5px;height:5px;background:#6b0000;border-radius:50%;
+  pointer-events:none;z-index:999;transform:translate(-50%,-50%);
+  box-shadow:0 0 10px rgba(107,0,0,0.9);}
+
+.div-line{width:0;height:1px;background:linear-gradient(90deg,transparent,rgba(130,0,0,0.6),transparent);
+  margin:20px auto;transition:width 1.4s ease;box-shadow:0 0 8px rgba(130,0,0,0.25);}
+.div-line.open{width:50%;}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div class="noise"></div>
+<div class="scan"></div>
+<div class="ambient"></div>
+<div class="vig"></div>
+<div class="flick"></div>
+<div class="tear"></div>
+<div class="rec" id="rec"><div class="rdot"></div>REC</div>
+<div class="stamp" id="stamp">B4TCH 47 · MURK0FF C0RP · CL4SS1F1ED</div>
+<div class="cdot" id="cdot"></div>
+
+<div class="overlay">
+  <div class="text-card" id="textCard"></div>
+  <div class="div-line" id="divLine"></div>
+  <div class="poll-card" id="pollCard">
+    <div class="poll-q">What should haunt you?</div>
+    <div class="poll-sub">// SELECT YOUR PREFERRED HORROR SCORE //</div>
+    <div class="options" id="opts"></div>
+    <div class="poll-status" id="pollStatus">AWAITING INPUT...</div>
+  </div>
+</div>
+
+<script>
+// ── CURSOR ──
+const cdot = document.getElementById('cdot');
+document.addEventListener('mousemove', e => { cdot.style.left=e.clientX+'px'; cdot.style.top=e.clientY+'px'; });
+
+// ══════════════ BLOOD CANVAS ══════════════
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+function resize(){ canvas.width=window.innerWidth; canvas.height=window.innerHeight; }
+resize(); window.addEventListener('resize', resize);
+
+class Drip {
+  constructor(x,delay){
+    this.x0=x;this.x=x;this.y=0;this.delay=delay;this.started=false;this.done=false;
+    this.vy=0;this.gravity=0.013+Math.random()*0.027;this.maxSpd=0.85+Math.random()*1.6;
+    this.w=2+Math.random()*8.5;this.length=0;this.maxLen=canvas.height*(0.14+Math.random()*0.76);
+    this.hangT=55+Math.random()*150;this.hanging=true;this.bulge=0;
+    this.pts=[];this.wob=Math.random()*Math.PI*2;this.wobAmt=0.18+Math.random()*1.1;this.wobSpd=0.011+Math.random()*0.029;
+    this.poolX=x;this.poolY=0;this.poolRx=0;this.poolRy=0;this.poolMax=this.w*(1.4+Math.random()*3.2);
+    const rv=38+Math.floor(Math.random()*58);this.r=rv;this.g=1+Math.floor(Math.random()*5);this.b=1+Math.floor(Math.random()*4);
+  }
+  col(a){return `rgba(${this.r},${this.g},${this.b},${a})`;}
+  update(f){
+    if(f<this.delay)return;this.started=true;
+    if(this.done){if(this.poolRx<this.poolMax){this.poolRx+=0.08;this.poolRy=this.poolRx*0.22;}return;}
+    if(this.hanging){this.bulge+=0.32;this.hangT--;if(this.hangT<=0){this.hanging=false;this.vy=0.05;}return;}
+    this.wob+=this.wobSpd;this.x+=Math.sin(this.wob)*this.wobAmt;
+    this.vy=Math.min(this.vy+this.gravity,this.maxSpd);
+    const tp=Math.max(0.1,1-this.length/this.maxLen);
+    this.pts.push({x:this.x,y:this.y,w:this.w*tp});
+    this.y+=this.vy;this.length+=this.vy;
+    if(this.length>=this.maxLen||this.y>=canvas.height-4){this.done=true;this.poolX=this.x;this.poolY=this.y;}
+  }
+  draw(){
+    if(!this.started)return;
+    if(this.bulge>0.5){
+      const br=Math.min(this.bulge*0.19,this.w*0.82);
+      const g=ctx.createRadialGradient(this.x0,br,0,this.x0,br,br*2);
+      g.addColorStop(0,this.col(0.91));g.addColorStop(1,this.col(0));
+      ctx.beginPath();ctx.ellipse(this.x0,br*0.5,br*0.6,br,0,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    }
+    for(let i=1;i<this.pts.length;i++){
+      const p0=this.pts[i-1],p1=this.pts[i];
+      const ang=Math.atan2(p1.y-p0.y,p1.x-p0.x);
+      const cos=Math.cos(ang+Math.PI/2),sin=Math.sin(ang+Math.PI/2);
+      const r0=p0.w*0.5,r1=p1.w*0.5;
+      ctx.beginPath();ctx.moveTo(p0.x+cos*r0,p0.y+sin*r0);ctx.lineTo(p0.x-cos*r0,p0.y-sin*r0);
+      ctx.lineTo(p1.x-cos*r1,p1.y-sin*r1);ctx.lineTo(p1.x+cos*r1,p1.y+sin*r1);
+      ctx.closePath();ctx.fillStyle=this.col(0.87);ctx.fill();
+    }
+    if(!this.done&&this.pts.length>0){
+      const t=this.pts[this.pts.length-1],tw=t.w*0.5;
+      ctx.beginPath();ctx.arc(t.x,t.y,tw,0,Math.PI*2);ctx.fillStyle=this.col(0.93);ctx.fill();
+      ctx.beginPath();ctx.moveTo(t.x-tw*0.5,t.y);ctx.quadraticCurveTo(t.x-tw*0.85,t.y+tw*1.4,t.x,t.y+tw*3.1);ctx.quadraticCurveTo(t.x+tw*0.85,t.y+tw*1.4,t.x+tw*0.5,t.y);ctx.closePath();ctx.fillStyle=this.col(0.84);ctx.fill();
+    }
+    if(this.done&&this.poolRx>0.5){
+      const g=ctx.createRadialGradient(this.poolX,this.poolY,0,this.poolX,this.poolY,this.poolRx*1.5);
+      g.addColorStop(0,this.col(0.93));g.addColorStop(0.5,this.col(0.80));g.addColorStop(1,this.col(0));
+      ctx.beginPath();ctx.ellipse(this.poolX,this.poolY,this.poolRx*1.5,this.poolRy*1.5,0,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+      ctx.beginPath();ctx.ellipse(this.poolX,this.poolY,this.poolRx*0.44,this.poolRy*0.44,0,0,Math.PI*2);ctx.fillStyle=`rgba(8,0,0,0.9)`;ctx.fill();
+    }
+  }
+}
+class Streak{
+  constructor(){this.x=Math.random()*canvas.width;this.y=0;this.pts=[];this.spd=0.09+Math.random()*0.42;this.maxLen=canvas.height*(0.03+Math.random()*0.26);this.len=0;this.done=false;this.delay=Math.random()*320;this.wob=Math.random()*Math.PI*2;this.w=0.2+Math.random()*1.0;this.col=`rgba(${78+Math.floor(Math.random()*55)},1,1,0.48)`;}
+  update(f){if(f<this.delay||this.done)return;this.wob+=0.04;this.x+=Math.sin(this.wob)*0.3;this.y+=this.spd;this.len+=this.spd;this.pts.push({x:this.x,y:this.y});if(this.len>=this.maxLen||this.y>=canvas.height)this.done=true;}
+  draw(){if(this.pts.length<2)return;ctx.beginPath();ctx.moveTo(this.pts[0].x,this.pts[0].y);for(let i=1;i<this.pts.length;i++)ctx.lineTo(this.pts[i].x,this.pts[i].y);ctx.strokeStyle=this.col;ctx.lineWidth=this.w;ctx.lineCap='round';ctx.stroke();}
+}
+
+const topSegs=[];let sx=0;
+while(sx<canvas.width){const w=12+Math.random()*52,h=2+Math.random()*24;topSegs.push({x:sx,w,h,cur:0,delay:Math.random()*90});sx+=w*0.58;}
+const splatters=[];
+for(let i=0;i<220;i++){const x=Math.random()*canvas.width,y=Math.random()*30,r=0.2+Math.random()*2.5,rv=32+Math.floor(Math.random()*55);splatters.push({x,y,r,col:`rgba(${rv},0,0,${0.12+Math.random()*0.52})`});}
+const drips=[],streaks=[];
+let dx2=0;while(dx2<canvas.width){drips.push(new Drip(dx2+Math.random()*12,Math.floor(Math.random()*260)));dx2+=20+Math.random()*60;}
+for(let i=0;i<70;i++)streaks.push(new Streak());
+let frame=0;
+(function loop(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+  topSegs.forEach(s=>{if(frame>=s.delay&&s.cur<s.h)s.cur+=0.2;if(s.cur<0.5)return;ctx.beginPath();ctx.moveTo(s.x,0);ctx.bezierCurveTo(s.x+s.w*.25,s.cur*.3,s.x+s.w*.5,s.cur,s.x+s.w*.5,s.cur);ctx.bezierCurveTo(s.x+s.w*.5,s.cur,s.x+s.w*.75,s.cur*.3,s.x+s.w,0);ctx.closePath();ctx.fillStyle=`rgba(25,0,0,0.96)`;ctx.fill();});
+  splatters.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=s.col;ctx.fill();});
+  streaks.forEach(s=>{s.update(frame);s.draw();});
+  drips.forEach(d=>{d.update(frame);d.draw();});
+  frame++;requestAnimationFrame(loop);
+})();
+
+// ══════════════ GLITCH TEXT ENGINE ══════════════
+const GLITCH_CHARS = '4810#%@!3$7&*Xz9?|0<>[]{}=/\\~^';
+const NUMS         = '0123456789';
+
+function randChar(){ return GLITCH_CHARS[Math.floor(Math.random()*GLITCH_CHARS.length)]; }
+
+const segments = [
+  { text:"You weren't supposed to find this.",  type:'whisper' },
+  { text:'\n' },
+  { text:"But since you're here —",             type:'normal'  },
+  { text:'we need something from you.',          type:'normal'  },
+  { text:'\n' },
+  { text:'Our trailer is almost ready.',         type:'normal'  },
+  { text:'Your opinion matters to us.',          type:'normal'  },
+  { text:'\n' },
+  { text:'It always has.',                       type:'whisper' },
+];
+
+const card = document.getElementById('textCard');
+card.style.cssText = 'position:relative;z-index:1;font-size:0;line-height:1.85;';
+
+const allSpans = [];
+
+segments.forEach(seg => {
+  if(seg.text === '\n'){
+    card.appendChild(document.createElement('br'));
+    card.appendChild(document.createElement('br'));
+    return;
+  }
+  const chars = seg.text.split('');
+  chars.forEach(ch => {
+    if(ch === ' '){
+      const sp = document.createElement('span');
+      sp.className = 'ch space';
+      card.appendChild(sp);
+      return;
+    }
+    const span = document.createElement('span');
+    span.className = 'ch';
+    if(seg.type==='key')     span.classList.add('key-ch');
+    if(seg.type==='whisper') span.classList.add('whisper-ch');
+    span.textContent = randChar();
+    allSpans.push({ span, finalChar:ch, type:seg.type });
+    card.appendChild(span);
+  });
+});
+
+let settled = new Array(allSpans.length).fill(false);
+let scrambleInterval = null;
+
+function scrambleLoop(){
+  allSpans.forEach((item, i) => {
+    if(settled[i]) return;
+    const pool = Math.random() < 0.45 ? NUMS : GLITCH_CHARS;
+    item.span.textContent = pool[Math.floor(Math.random()*pool.length)];
+    item.span.classList.add('scrambling');
+  });
+}
+scrambleInterval = setInterval(scrambleLoop, 60);
+
+function settleChar(i){
+  if(i >= allSpans.length){
+    clearInterval(scrambleInterval);
+    setTimeout(()=>{ document.getElementById('divLine').classList.add('open'); }, 300);
+    setTimeout(()=>{ document.getElementById('pollCard').classList.add('show'); }, 900);
+    return;
+  }
+  const item = allSpans[i];
+  settled[i] = true;
+  item.span.textContent = item.finalChar;
+  item.span.classList.remove('scrambling');
+  item.span.classList.add('settled');
+
+  if(Math.random() < 0.15){
+    setTimeout(()=>{
+      if(!settled[i]) return;
+      item.span.textContent = randChar();
+      setTimeout(()=>{ item.span.textContent = item.finalChar; }, 80);
+    }, 500 + Math.random()*2000);
+  }
+
+  const delay = item.type==='key'     ? 120 + Math.random()*80  :
+                item.type==='whisper' ? 60  + Math.random()*40  :
+                                        35  + Math.random()*30;
+  setTimeout(()=>settleChar(i+1), delay);
+}
+
+setInterval(()=>{
+  const idx = Math.floor(Math.random()*allSpans.length);
+  if(!settled[idx]) return;
+  const item = allSpans[idx];
+  const orig = item.finalChar;
+  item.span.textContent = randChar();
+  setTimeout(()=>{ item.span.textContent = orig; }, 60);
+}, 180);
+
+// ══════════════ POLL ══════════════
+const musicOptions = [
+  { label:'Low Orchestral Drones',       desc:'Deep strings, bass tones — oppressive, suffocating' },
+  { label:'Distorted Industrial Noise',  desc:'Metal scraping, machinery, corrupted signals'        },
+  { label:'Silence with Sudden Stings',  desc:'Quiet tension broken by sharp orchestral hits'       },
+  { label:'Eerie Choir Vocals',          desc:'Dissonant voices, chants, something inhuman'         },
+  { label:'Glitched Electronic Pulses',  desc:'Digital horror, broken synths, unstable frequencies' },
+];
+
+let votes    = new Array(musicOptions.length).fill(0);
+let hasVoted = false;
+let totalVotes = 0;
+
+const optsEl = document.getElementById('opts');
+
+musicOptions.forEach((opt, i) => {
+  const div = document.createElement('div');
+  div.className = 'opt';
+  div.innerHTML = `
+    <div class="bar" id="bar${i}"></div>
+    <div class="radio" id="radio${i}"></div>
+    <div class="opt-label">${opt.label}<br><span style="font-size:9px;color:rgba(120,120,120,0.5);letter-spacing:1px;">${opt.desc}</span></div>
+    <div class="opt-pct" id="pct${i}">0%</div>
+  `;
+  div.addEventListener('click', ()=> vote(i));
+  optsEl.appendChild(div);
+});
+
+function vote(i){
+  if(hasVoted) return;
+  hasVoted = true;
+  votes[i]++;
+  totalVotes++;
+
+  votes.forEach((_,j)=>{ if(j!==i){ votes[j]+=Math.floor(Math.random()*12)+1; totalVotes+=votes[j]-votes[j]; } });
+  totalVotes = votes.reduce((a,b)=>a+b,0);
+
+  optsEl.children[i].classList.add('voted');
+
+  votes.forEach((_,j)=>{
+    const pct = Math.round(votes[j]/totalVotes*100);
+    const barEl = document.getElementById('bar'+j);
+    const pctEl = document.getElementById('pct'+j);
+    barEl.style.width = pct+'%';
+    pctEl.textContent = pct+'%';
+    pctEl.classList.add('show');
+  });
+
+  document.getElementById('pollStatus').textContent =
+    `// ${totalVotes} SUBJECT${totalVotes!==1?'S':''} PROCESSED · SIGNAL RECEIVED //`;
+}
+
+// ── INIT ──
+setTimeout(()=> document.getElementById('rec').classList.add('show'), 900);
+setTimeout(()=> document.getElementById('stamp').classList.add('show'), 2200);
+setTimeout(()=> settleChar(0), 1200);
+</script>
+</body>
+</html>
